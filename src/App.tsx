@@ -1,8 +1,10 @@
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ThemeProvider as MuiThemeProvider, CssBaseline } from '@mui/material';
 import { Toaster } from 'sonner';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
-import { ThemeProvider } from '@/contexts/ThemeContext';
+import { ThemeProvider, useTheme } from '@/contexts/ThemeContext';
+import { buildMuiTheme } from '@/theme/muiTheme';
 import { AppShell } from '@/components/AppShell';
 import { LoginPage } from '@/pages/LoginPage';
 import { GroupsPage } from '@/pages/GroupsPage';
@@ -43,47 +45,59 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+function ThemedApp() {
+  const { theme } = useTheme();
+  const muiTheme = buildMuiTheme(theme);
+
+  return (
+    <MuiThemeProvider theme={muiTheme}>
+      <CssBaseline />
+      <AuthProvider>
+        <HashRouter>
+          <AppShell>
+            <Routes>
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/join/:token" element={<JoinPage />} />
+              <Route path="/privacy" element={<PrivacyPage />} />
+              <Route
+                path="/"
+                element={
+                  <RequireAuth>
+                    <GroupsPage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/group/:id"
+                element={
+                  <RequireAuth>
+                    <GroupPage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/profile"
+                element={
+                  <RequireAuth>
+                    <ProfilePage />
+                  </RequireAuth>
+                }
+              />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </AppShell>
+        </HashRouter>
+        <Toaster richColors position="bottom-center" />
+      </AuthProvider>
+    </MuiThemeProvider>
+  );
+}
+
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        <AuthProvider>
-          <HashRouter>
-            <AppShell>
-              <Routes>
-                <Route path="/login" element={<LoginPage />} />
-                <Route path="/join/:token" element={<JoinPage />} />
-                <Route path="/privacy" element={<PrivacyPage />} />
-                <Route
-                  path="/"
-                  element={
-                    <RequireAuth>
-                      <GroupsPage />
-                    </RequireAuth>
-                  }
-                />
-                <Route
-                  path="/group/:id"
-                  element={
-                    <RequireAuth>
-                      <GroupPage />
-                    </RequireAuth>
-                  }
-                />
-                <Route
-                  path="/profile"
-                  element={
-                    <RequireAuth>
-                      <ProfilePage />
-                    </RequireAuth>
-                  }
-                />
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
-            </AppShell>
-          </HashRouter>
-          <Toaster richColors position="bottom-center" />
-        </AuthProvider>
+        <ThemedApp />
       </ThemeProvider>
     </QueryClientProvider>
   );

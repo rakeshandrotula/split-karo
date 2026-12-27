@@ -52,7 +52,10 @@ export function GroupPage() {
     amount_cents?: number;
   }>({});
   const [inviteEmail, setInviteEmail] = useState('');
-  const [lastInviteLink, setLastInviteLink] = useState<string | null>(null);
+  const [lastInviteLink, setLastInviteLink] = useState<string | null>(() => {
+    if (typeof window === 'undefined' || !groupId) return null;
+    return window.localStorage.getItem(`split-karo-invite-${groupId}`);
+  });
 
   const groupQuery = useQuery({
     queryKey: ['group', groupId],
@@ -158,6 +161,37 @@ export function GroupPage() {
         .order('created_at', { ascending: false });
       if (error) throw error;
       return (data ?? []) as GroupInvite[];
+    },
+  });
+
+  const knownContactsQuery = useQuery({
+    queryKey: ['known-contacts', groupId],
+    enabled: Boolean(groupId && isAdmin),
+    queryFn: async (): Promise<Array<{ id: string; email: string; display_name: string }>> => {
+      const { data, error } = await supabase.rpc('get_known_contacts', {
+        p_group_id: groupId!,
+      });
+      if (error) return [];
+      return (data ?? []) as Array<{ id: string; email: string; display_name: string }>;
+    },
+  });
+
+  const addKnownMemberMutation = useMutation({
+    mutationFn: async (userId: string) => {
+      const { error } = await supabase.rpc('add_known_member', {
+        p_group_id: groupId!,
+        p_user_id: userId,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['group-members', groupId] });
+      queryClient.invalidateQueries({ queryKey: ['known-contacts', groupId] });
+      queryClient.invalidateQueries({ queryKey: ['group-activity', groupId] });
+      toast.success('Member added to group!');
+    },
+    onError: (err: Error) => {
+      toast.error(err.message || 'Could not add member.');
     },
   });
 
@@ -284,6 +318,9 @@ export function GroupPage() {
     onSuccess: (rawToken) => {
       const link = buildJoinLink(rawToken);
       setLastInviteLink(link);
+      if (groupId) {
+        window.localStorage.setItem(`split-karo-invite-${groupId}`, link);
+      }
       setInviteEmail('');
       queryClient.invalidateQueries({ queryKey: ['group-invites', groupId] });
       queryClient.invalidateQueries({ queryKey: ['group-activity', groupId] });
@@ -324,6 +361,25 @@ export function GroupPage() {
     },
     onError: (err: Error) => {
       toast.error(err.message || 'Could not leave group.');
+    },
+  });
+
+  const cloneGroupMutation = useMutation({
+    mutationFn: async (newName: string) => {
+      const { data, error } = await supabase.rpc('clone_group', {
+        p_source_group_id: groupId!,
+        p_new_name: newName,
+      });
+      if (error) throw error;
+      return data as string;
+    },
+    onSuccess: (newId) => {
+      queryClient.invalidateQueries({ queryKey: ['groups'] });
+      toast.success('Group cloned with all members!');
+      navigate(`/group/${newId}`);
+    },
+    onError: (err: Error) => {
+      toast.error(err.message || 'Could not clone group.');
     },
   });
 
@@ -675,6 +731,41 @@ export function GroupPage() {
             </CardContent>
           </Card>
 
+          {isAdmin && (knownContactsQuery.data ?? []).length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Add from your other groups</CardTitle>
+                <CardDescription>
+                  People you already share another group with can be added directly.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="divide-y p-0">
+                {(knownContactsQuery.data ?? []).map((contact) => (
+                  <div
+                    key={contact.id}
+                    className="flex items-center justify-between gap-3 px-4 py-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium truncate">
+                        {contact.display_name || contact.email.split('@')[0]}
+                      </p>
+                      <p className="text-xs text-muted-foreground truncate">{contact.email}</p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={addKnownMemberMutation.isPending}
+                      onClick={() => addKnownMemberMutation.mutate(contact.id)}
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Add
+                    </Button>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          )}
+
           {isAdmin && (
             <Card>
               <CardHeader>
@@ -779,7 +870,21 @@ export function GroupPage() {
             </Card>
           )}
 
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button
+              variant="outline"
+              disabled={cloneGroupMutation.isPending}
+              onClick={() => {
+                const suggested = `${group.name} (Copy)`;
+                const name = window.prompt('Name for the cloned group:', suggested);
+                if (name !== null && name.trim()) {
+                  cloneGroupMutation.mutate(name.trim());
+                }
+              }}
+            >
+              <Copy className="h-4 w-4" />
+              {cloneGroupMutation.isPending ? 'Cloning...' : 'Clone group'}
+            </Button>
             <Button
               variant="outline"
               className="text-destructive border-destructive/30 hover:bg-destructive/10"
