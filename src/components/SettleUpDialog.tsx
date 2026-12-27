@@ -1,0 +1,170 @@
+import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
+import { centsToInputString, parseMoneyToCents } from '@/lib/money';
+import type { GroupMember } from '@/types/db';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+
+interface SettleUpDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  currency: string;
+  members: GroupMember[];
+  initialFrom?: string;
+  initialTo?: string;
+  initialAmountCents?: number;
+  onSubmit: (payload: {
+    from_user: string;
+    to_user: string;
+    amount_cents: number;
+    settled_on: string;
+  }) => Promise<void>;
+}
+
+function getMemberName(member: GroupMember) {
+  return member.profiles?.display_name?.trim() || member.profiles?.email?.split('@')[0] || 'Member';
+}
+
+export function SettleUpDialog({
+  open,
+  onOpenChange,
+  currency,
+  members,
+  initialFrom,
+  initialTo,
+  initialAmountCents,
+  onSubmit,
+}: SettleUpDialogProps) {
+  const today = new Date().toISOString().slice(0, 10);
+
+  const [fromUser, setFromUser] = useState(initialFrom ?? members[0]?.user_id ?? '');
+  const [toUser, setToUser] = useState(initialTo ?? members[1]?.user_id ?? members[0]?.user_id ?? '');
+  const [amountStr, setAmountStr] = useState(
+    initialAmountCents ? centsToInputString(initialAmountCents) : '',
+  );
+  const [settledOn, setSettledOn] = useState(today);
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setFromUser(initialFrom ?? members[0]?.user_id ?? '');
+    setToUser(initialTo ?? members[1]?.user_id ?? members[0]?.user_id ?? '');
+    setAmountStr(initialAmountCents ? centsToInputString(initialAmountCents) : '');
+    setSettledOn(today);
+  }, [open, initialFrom, initialTo, initialAmountCents, members, today]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (fromUser === toUser) {
+      toast.error('Please pick two different members.');
+      return;
+    }
+    const cents = parseMoneyToCents(amountStr);
+    if (cents === null || cents <= 0) {
+      toast.error('Enter a valid amount greater than 0.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await onSubmit({
+        from_user: fromUser,
+        to_user: toUser,
+        amount_cents: cents,
+        settled_on: settledOn,
+      });
+      onOpenChange(false);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Settle up</DialogTitle>
+          <DialogDescription>
+            Record a payment between two group members to update balances.
+          </DialogDescription>
+        </DialogHeader>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="settle-from">Who paid?</Label>
+            <select
+              id="settle-from"
+              className="flex h-10 w-full rounded-lg border border-input bg-card px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              value={fromUser}
+              onChange={(e) => setFromUser(e.target.value)}
+            >
+              {members.map((m) => (
+                <option key={m.user_id} value={m.user_id}>
+                  {getMemberName(m)}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="settle-to">Paid to</Label>
+            <select
+              id="settle-to"
+              className="flex h-10 w-full rounded-lg border border-input bg-card px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              value={toUser}
+              onChange={(e) => setToUser(e.target.value)}
+            >
+              {members.map((m) => (
+                <option key={m.user_id} value={m.user_id}>
+                  {getMemberName(m)}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2">
+              <Label htmlFor="settle-amount">Amount ({currency})</Label>
+              <Input
+                id="settle-amount"
+                type="text"
+                inputMode="decimal"
+                placeholder="0.00"
+                className="tabular-nums font-medium"
+                value={amountStr}
+                onChange={(e) => setAmountStr(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="settle-date">Date</Label>
+              <Input
+                id="settle-date"
+                type="date"
+                value={settledOn}
+                onChange={(e) => setSettledOn(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={submitting}>
+              {submitting ? 'Recording...' : 'Record settlement'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
