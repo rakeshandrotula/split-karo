@@ -27,6 +27,7 @@ interface SettleUpDialogProps {
     to_user: string;
     amount_cents: number;
     settled_on: string;
+    proofFile?: File | null;
   }) => Promise<void>;
 }
 
@@ -52,6 +53,7 @@ export function SettleUpDialog({
     initialAmountCents ? centsToInputString(initialAmountCents) : '',
   );
   const [settledOn, setSettledOn] = useState(today);
+  const [proofFile, setProofFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -60,6 +62,7 @@ export function SettleUpDialog({
     setToUser(initialTo ?? members[1]?.user_id ?? members[0]?.user_id ?? '');
     setAmountStr(initialAmountCents ? centsToInputString(initialAmountCents) : '');
     setSettledOn(today);
+    setProofFile(null);
   }, [open, initialFrom, initialTo, initialAmountCents, members, today]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -80,6 +83,7 @@ export function SettleUpDialog({
         to_user: toUser,
         amount_cents: cents,
         settled_on: settledOn,
+        proofFile,
       });
       onOpenChange(false);
     } finally {
@@ -153,6 +157,21 @@ export function SettleUpDialog({
                 onChange={(e) => setSettledOn(e.target.value)}
               />
             </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="settle-proof">Payment proof (image or PDF, optional)</Label>
+            <Input
+              id="settle-proof"
+              type="file"
+              accept="image/*,application/pdf"
+              onChange={(e) => setProofFile(e.target.files?.[0] ?? null)}
+            />
+            {proofFile && (
+              <p className="text-xs text-muted-foreground truncate">
+                Selected: {proofFile.name}
+              </p>
+            )}
           </div>
 
           <DialogFooter>

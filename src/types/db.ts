@@ -64,6 +64,7 @@ export interface Settlement {
   settled_on: string;
   created_by: string;
   created_at: string;
+  proof_path?: string | null;
 }
 
 export interface ActivityEntry {

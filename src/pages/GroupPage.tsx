@@ -122,7 +122,7 @@ export function GroupPage() {
     queryFn: async (): Promise<Settlement[]> => {
       const { data, error } = await supabase
         .from('settlements')
-        .select('id, group_id, from_user, to_user, amount_cents, settled_on, created_by, created_at')
+        .select('id, group_id, from_user, to_user, amount_cents, settled_on, created_by, created_at, proof_path')
         .eq('group_id', groupId!)
         .order('settled_on', { ascending: false })
         .order('created_at', { ascending: false });
@@ -287,13 +287,26 @@ export function GroupPage() {
       to_user: string;
       amount_cents: number;
       settled_on: string;
+      proofFile?: File | null;
     }) => {
+      let proofPath: string | null = null;
+      if (payload.proofFile) {
+        const ext = payload.proofFile.name.split('.').pop() || 'bin';
+        const path = `${groupId!}/${crypto.randomUUID()}.${ext}`;
+        const { error: uploadError } = await supabase.storage
+          .from('settlement-proofs')
+          .upload(path, payload.proofFile);
+        if (uploadError) throw uploadError;
+        proofPath = path;
+      }
+
       const { error } = await supabase.rpc('record_settlement', {
         p_group_id: groupId!,
         p_from: payload.from_user,
         p_to: payload.to_user,
         p_amount_cents: payload.amount_cents,
         p_date: payload.settled_on,
+        p_proof_path: proofPath,
       });
       if (error) throw error;
     },
@@ -700,15 +713,36 @@ export function GroupPage() {
               <Card>
                 <CardContent className="divide-y p-0">
                   {(settlementsQuery.data ?? []).map((st) => (
-                    <div key={st.id} className="flex items-center justify-between px-4 py-3 text-xs">
+                    <div key={st.id} className="flex items-center justify-between gap-2 px-4 py-3 text-xs">
                       <span>
                         <strong className="text-foreground">{nameOf(st.from_user)}</strong> paid{' '}
                         <strong className="text-foreground">{nameOf(st.to_user)}</strong> on{' '}
                         {st.settled_on}
                       </span>
-                      <span className="font-semibold tabular-nums text-foreground">
-                        {formatMoney(st.amount_cents, currency)}
-                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {st.proof_path && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 px-2 text-xs"
+                            onClick={async () => {
+                              const { data, error } = await supabase.storage
+                                .from('settlement-proofs')
+                                .createSignedUrl(st.proof_path!, 60);
+                              if (error || !data?.signedUrl) {
+                                toast.error('Could not open proof.');
+                                return;
+                              }
+                              window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
+                            }}
+                          >
+                            View proof
+                          </Button>
+                        )}
+                        <span className="font-semibold tabular-nums text-foreground">
+                          {formatMoney(st.amount_cents, currency)}
+                        </span>
+                      </div>
                     </div>
                   ))}
                 </CardContent>
