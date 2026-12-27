@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -330,6 +330,14 @@ export function GroupPage() {
       toast.error(err.message || 'Could not create invite link.');
     },
   });
+
+  const autoCreatedRef = useRef(false);
+  useEffect(() => {
+    if (isAdmin && !lastInviteLink && !autoCreatedRef.current && !createInviteMutation.isPending) {
+      autoCreatedRef.current = true;
+      createInviteMutation.mutate('');
+    }
+  }, [isAdmin, lastInviteLink, createInviteMutation]);
 
   const revokeInviteMutation = useMutation({
     mutationFn: async (inviteId: string) => {

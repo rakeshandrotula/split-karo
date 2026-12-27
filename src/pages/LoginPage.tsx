@@ -43,7 +43,9 @@ const nameSchema = z.object({
 type Step = 'email' | 'otp' | 'name';
 
 export function LoginPage() {
-  const { user, profile, refreshProfile } = useAuth();
+  const { user, profile, refreshProfile, devQuickSignIn } = useAuth();
+  const hasDevSession =
+    import.meta.env.DEV && Boolean(window.localStorage.getItem('split-karo-dev-session'));
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const rawNext = searchParams.get('next');
@@ -231,6 +233,24 @@ export function LoginPage() {
                 <Button type="submit" className="w-full" disabled={sending}>
                   {sending ? 'Sending code...' : 'Send 6-digit code'}
                 </Button>
+                {hasDevSession && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full"
+                    onClick={async () => {
+                      const ok = await devQuickSignIn();
+                      if (ok) {
+                        toast.success('Signed in with saved local dev session (no OTP sent).');
+                        navigate(nextPath, { replace: true });
+                      } else {
+                        toast.error('Saved dev session expired. Sign in once with OTP.');
+                      }
+                    }}
+                  >
+                    Dev: Quick Sign-In (Skip OTP)
+                  </Button>
+                )}
               </form>
             </CardContent>
           </>

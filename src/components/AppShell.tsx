@@ -21,13 +21,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      <header className="sticky top-0 z-30 border-b bg-card/85 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b glass-surface rounded-none">
         <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-4">
           <Link
             to="/"
             className="flex items-center gap-2 font-semibold tracking-tight text-foreground hover:opacity-85 transition-opacity"
           >
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
               <Wallet className="h-4 w-4" />
             </span>
             <span>split-karo</span>

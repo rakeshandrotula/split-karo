@@ -10,6 +10,7 @@ interface AuthContextValue {
   loading: boolean;
   refreshProfile: () => Promise<void>;
   signOut: () => Promise<void>;
+  devQuickSignIn: () => Promise<boolean>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -49,6 +50,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!active) return;
       setSession(newSession);
       if (newSession?.user) {
+        if (import.meta.env.DEV && newSession.access_token && newSession.refresh_token) {
+          window.localStorage.setItem(
+            'split-karo-dev-session',
+            JSON.stringify({
+              access_token: newSession.access_token,
+              refresh_token: newSession.refresh_token,
+            }),
+          );
+        }
         await loadProfile(newSession.user.id);
       } else {
         setProfile(null);
@@ -74,6 +84,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setProfile(null);
   };
 
+  const devQuickSignIn = async (): Promise<boolean> => {
+    if (!import.meta.env.DEV) return false;
+    const raw = window.localStorage.getItem('split-karo-dev-session');
+    if (!raw) return false;
+    try {
+      const parsed = JSON.parse(raw) as { access_token: string; refresh_token: string };
+      const { data, error } = await supabase.auth.setSession(parsed);
+      if (error || !data.session) return false;
+      setSession(data.session);
+      await loadProfile(data.session.user.id);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -83,6 +109,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         loading,
         refreshProfile,
         signOut,
+        devQuickSignIn,
       }}
     >
       {children}
