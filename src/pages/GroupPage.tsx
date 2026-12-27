@@ -613,7 +613,7 @@ export function GroupPage() {
         {/* BALANCES TAB */}
         <TabsContent value="balances" className="space-y-5">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold">Simplified payments</h2>
+            <h2 className="text-sm font-semibold">Simplified payments (minimum transactions)</h2>
             <Button
               size="sm"
               variant="outline"
