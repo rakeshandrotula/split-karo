@@ -72,11 +72,9 @@
 }
 
 .glass-surface {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.72) 0%,
-    rgba(255, 255, 255, 0.52) 100%
-  );
+  background: linear-gradient(180deg,
+      rgba(255, 255, 255, 0.72) 0%,
+      rgba(255, 255, 255, 0.52) 100%);
   backdrop-filter: blur(28px) saturate(210%);
   -webkit-backdrop-filter: blur(28px) saturate(210%);
   border: 1px solid rgba(255, 255, 255, 0.85);
@@ -87,11 +85,9 @@
 }
 
 .dark .glass-surface {
-  background: linear-gradient(
-    180deg,
-    rgba(30, 41, 59, 0.68) 0%,
-    rgba(15, 23, 42, 0.56) 100%
-  );
+  background: linear-gradient(180deg,
+      rgba(30, 41, 59, 0.68) 0%,
+      rgba(15, 23, 42, 0.56) 100%);
   border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow:
     0 20px 40px -15px rgba(0, 0, 0, 0.6),
@@ -103,6 +99,7 @@
     opacity: 0;
     transform: translateY(8px) scale(0.99);
   }
+
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
