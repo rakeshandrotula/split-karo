@@ -816,7 +816,7 @@ export function GroupPage() {
                   Invite people
                 </CardTitle>
                 <CardDescription>
-                  Generate a single-use invite link (valid for 7 days). Optionally lock it to one email address.
+                  Share this multi-use invite link (valid for 7 days). Optionally lock it to one email address.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -889,7 +889,7 @@ export function GroupPage() {
                         >
                           <div className="min-w-0">
                             <p className="font-medium truncate">
-                              {inv.email ?? 'Open link (single-use)'}
+                              {inv.email ?? 'Open link (multi-use)'}
                             </p>
                             <p className="text-muted-foreground">
                               Expires {new Date(inv.expires_at).toLocaleDateString()}

@@ -7,22 +7,22 @@ export function buildMuiTheme(mode: 'light' | 'dark') {
     palette: {
       mode,
       primary: {
-        main: isDark ? '#60a5fa' : '#2563eb',
-        contrastText: isDark ? '#0b1120' : '#ffffff',
+        main: '#d71921',
+        contrastText: '#ffffff',
       },
       secondary: {
-        main: isDark ? '#38bdf8' : '#0284c7',
+        main: isDark ? '#e5e5e5' : '#171717',
       },
       background: {
-        default: isDark ? '#070b14' : '#f4f7fb',
-        paper: isDark ? 'rgba(17, 25, 40, 0.72)' : 'rgba(255, 255, 255, 0.78)',
+        default: isDark ? '#080808' : '#f5f5f5',
+        paper: isDark ? 'rgba(18, 18, 20, 0.74)' : 'rgba(255, 255, 255, 0.72)',
       },
     },
     shape: {
       borderRadius: 16,
     },
     typography: {
-      fontFamily: "'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+      fontFamily: "'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
     },
   });
 }

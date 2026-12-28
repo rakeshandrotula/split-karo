@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Paperclip, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { centsToInputString, parseMoneyToCents } from '@/lib/money';
 import type { GroupMember } from '@/types/db';
@@ -55,6 +56,7 @@ export function SettleUpDialog({
   const [settledOn, setSettledOn] = useState(today);
   const [proofFile, setProofFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -161,17 +163,41 @@ export function SettleUpDialog({
 
           <div className="space-y-2">
             <Label htmlFor="settle-proof">Payment proof (image or PDF, optional)</Label>
-            <Input
+            <input
+              ref={fileInputRef}
               id="settle-proof"
               type="file"
               accept="image/*,application/pdf"
+              className="hidden"
               onChange={(e) => setProofFile(e.target.files?.[0] ?? null)}
             />
-            {proofFile && (
-              <p className="text-xs text-muted-foreground truncate">
-                Selected: {proofFile.name}
-              </p>
-            )}
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <Paperclip className="h-3.5 w-3.5" />
+                {proofFile ? 'Change file' : 'Attach image or PDF'}
+              </Button>
+              {proofFile && (
+                <div className="flex items-center gap-1.5 min-w-0 rounded-full border bg-muted/60 px-2.5 py-1 text-xs">
+                  <span className="truncate max-w-[180px]">{proofFile.name}</span>
+                  <button
+                    type="button"
+                    aria-label="Remove file"
+                    onClick={() => {
+                      setProofFile(null);
+                      if (fileInputRef.current) fileInputRef.current.value = '';
+                    }}
+                    className="text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
 
           <DialogFooter>
