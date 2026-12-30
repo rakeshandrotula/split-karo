@@ -44,8 +44,7 @@ type Step = 'email' | 'otp' | 'name';
 
 export function LoginPage() {
   const { user, profile, refreshProfile, devQuickSignIn } = useAuth();
-  const hasDevSession =
-    import.meta.env.DEV && Boolean(window.localStorage.getItem('split-karo-dev-session'));
+  const hasDevSession = import.meta.env.DEV;
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const rawNext = searchParams.get('next');
@@ -248,7 +247,7 @@ export function LoginPage() {
                       }
                     }}
                   >
-                    Dev: Quick Sign-In (Skip OTP)
+                    Dev: Quick Sign-In (rakesh.androtula@gmail.com)
                   </Button>
                 )}
               </form>

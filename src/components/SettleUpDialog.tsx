@@ -95,7 +95,7 @@ export function SettleUpDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md glass-surface">
         <DialogHeader>
           <DialogTitle>Settle up</DialogTitle>
           <DialogDescription>
@@ -103,12 +103,15 @@ export function SettleUpDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form
+          onSubmit={handleSubmit}
+          className="space-y-4 rounded-xl border border-slate-200/80 dark:border-white/20 bg-white/75 dark:bg-slate-800/60 backdrop-blur-md p-3.5 shadow-sm"
+        >
           <div className="space-y-2">
             <Label htmlFor="settle-from">Who paid?</Label>
             <select
               id="settle-from"
-              className="flex h-10 w-full rounded-lg border border-input bg-card px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex h-10 w-full rounded-lg border border-slate-300/80 dark:border-white/20 bg-white/90 dark:bg-slate-900/70 px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               value={fromUser}
               onChange={(e) => setFromUser(e.target.value)}
             >
@@ -124,7 +127,7 @@ export function SettleUpDialog({
             <Label htmlFor="settle-to">Paid to</Label>
             <select
               id="settle-to"
-              className="flex h-10 w-full rounded-lg border border-input bg-card px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex h-10 w-full rounded-lg border border-slate-300/80 dark:border-white/20 bg-white/90 dark:bg-slate-900/70 px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               value={toUser}
               onChange={(e) => setToUser(e.target.value)}
             >
@@ -144,7 +147,7 @@ export function SettleUpDialog({
                 type="text"
                 inputMode="decimal"
                 placeholder="0.00"
-                className="tabular-nums font-medium"
+                className="tabular-nums font-medium bg-white/90 dark:bg-slate-900/70 border-slate-300/80 dark:border-white/20"
                 value={amountStr}
                 onChange={(e) => setAmountStr(e.target.value)}
               />
@@ -155,6 +158,7 @@ export function SettleUpDialog({
               <Input
                 id="settle-date"
                 type="date"
+                className="bg-white/90 dark:bg-slate-900/70 border-slate-300/80 dark:border-white/20"
                 value={settledOn}
                 onChange={(e) => setSettledOn(e.target.value)}
               />

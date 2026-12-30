@@ -4,6 +4,7 @@ import { Moon, Sun, User, Wallet } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { Button } from '@/components/ui/button';
+import { FeedbackDialog } from '@/components/FeedbackDialog';
 import { isSupabaseConfigured } from '@/lib/supabase';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -34,6 +35,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
 
           <div className="flex items-center gap-1.5">
+            <FeedbackDialog />
+
             <Button
               variant="ghost"
               size="icon"

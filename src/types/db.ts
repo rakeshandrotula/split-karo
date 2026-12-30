@@ -84,3 +84,31 @@ export interface InvitePreview {
   email_restricted: boolean;
   is_expired: boolean;
 }
+
+export type FeedbackCategory = 'feature' | 'bug' | 'ui_ux' | 'performance' | 'other';
+
+export type FeedbackStatus = 'open' | 'under_consideration' | 'planned' | 'completed';
+
+export interface FeedbackItem {
+  id: string;
+  user_id: string;
+  content: string;
+  category: FeedbackCategory;
+  custom_criteria: string | null;
+  status: FeedbackStatus;
+  created_at: string;
+}
+
+export interface FeedbackVote {
+  feedback_id: string;
+  user_id: string;
+  vote: -1 | 1;
+  created_at: string;
+}
+
+export interface FeedbackWithVotes extends FeedbackItem {
+  upvotes: number;
+  downvotes: number;
+  score: number;
+  user_vote: -1 | 0 | 1;
+}

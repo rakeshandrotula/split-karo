@@ -87,17 +87,46 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const devQuickSignIn = async (): Promise<boolean> => {
     if (!import.meta.env.DEV) return false;
     const raw = window.localStorage.getItem('split-karo-dev-session');
-    if (!raw) return false;
-    try {
-      const parsed = JSON.parse(raw) as { access_token: string; refresh_token: string };
-      const { data, error } = await supabase.auth.setSession(parsed);
-      if (error || !data.session) return false;
-      setSession(data.session);
-      await loadProfile(data.session.user.id);
-      return true;
-    } catch {
-      return false;
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw) as { access_token: string; refresh_token: string };
+        const { data, error } = await supabase.auth.setSession(parsed);
+        if (!error && data.session) {
+          setSession(data.session);
+          await loadProfile(data.session.user.id);
+          return true;
+        }
+      } catch {
+        // Fall through to local dev bypass session
+      }
     }
+
+    const now = new Date().toISOString();
+    const devUser = {
+      id: '00000000-0000-0000-0000-000000000001',
+      email: 'rakesh.androtula@gmail.com',
+      app_metadata: {},
+      user_metadata: { display_name: 'Rakesh' },
+      aud: 'authenticated',
+      created_at: now,
+    } as User;
+
+    const devSession = {
+      access_token: 'dev-bypass-token',
+      refresh_token: 'dev-bypass-refresh',
+      expires_in: 3600,
+      token_type: 'bearer',
+      user: devUser,
+    } as Session;
+
+    setSession(devSession);
+    setProfile({
+      id: devUser.id,
+      email: 'rakesh.androtula@gmail.com',
+      display_name: 'Rakesh',
+      created_at: now,
+    });
+    return true;
   };
 
   return (

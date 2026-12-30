@@ -254,7 +254,7 @@ export function ExpenseDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="w-[calc(100vw-1.5rem)] max-w-lg glass-surface">
         <DialogHeader>
           <DialogTitle>{editingExpense ? 'Edit expense' : 'Add expense'}</DialogTitle>
           <DialogDescription>
@@ -262,37 +262,42 @@ export function ExpenseDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form
+          onSubmit={handleSubmit}
+          className="space-y-4 rounded-xl border border-slate-200/80 dark:border-white/20 bg-white/75 dark:bg-slate-800/60 backdrop-blur-md p-3.5 shadow-sm"
+        >
           <div className="space-y-2">
             <Label htmlFor="exp-desc">Description</Label>
             <Input
               id="exp-desc"
               placeholder="e.g. Dinner, Cab, Groceries"
               maxLength={140}
+              className="bg-white/90 dark:bg-slate-900/70 border-slate-300/80 dark:border-white/20"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-2 min-w-0">
               <Label htmlFor="exp-amount">Amount ({currency})</Label>
               <Input
                 id="exp-amount"
                 type="text"
                 inputMode="decimal"
                 placeholder="0.00"
-                className="tabular-nums font-medium"
+                className="tabular-nums font-medium bg-white/90 dark:bg-slate-900/70 border-slate-300/80 dark:border-white/20"
                 value={amountStr}
                 onChange={(e) => setAmountStr(e.target.value)}
               />
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-2 min-w-0">
               <Label htmlFor="exp-date">Date</Label>
               <Input
                 id="exp-date"
                 type="date"
+                className="bg-white/90 dark:bg-slate-900/70 border-slate-300/80 dark:border-white/20"
                 value={expenseDate}
                 onChange={(e) => setExpenseDate(e.target.value)}
               />
@@ -303,7 +308,7 @@ export function ExpenseDialog({
             <Label htmlFor="exp-paid-by">Paid by</Label>
             <select
               id="exp-paid-by"
-              className="flex h-10 w-full rounded-lg border border-input bg-card px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex h-10 w-full rounded-lg border border-slate-300/80 dark:border-white/20 bg-white/90 dark:bg-slate-900/70 px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               value={paidBy}
               onChange={(e) => setPaidBy(e.target.value)}
             >
