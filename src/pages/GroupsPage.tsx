@@ -1,38 +1,14 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
+import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, Plus, Users } from 'lucide-react';
-import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
-import { formatMoney, SUPPORTED_CURRENCIES } from '@/lib/money';
+import { formatMoney } from '@/lib/money';
+import { getPastelItemClass, OWED_CARD_CLASS, OWE_CARD_CLASS } from '@/lib/pastel';
 import type { Group } from '@/types/db';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '@/components/ui/dialog';
-
-const createGroupSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, 'Group name is required.')
-    .max(80, 'Group name must be 80 characters or fewer.'),
-  currency: z.string().length(3),
-});
 
 interface GroupSummary extends Group {
   myNetCents: number;
@@ -40,13 +16,6 @@ interface GroupSummary extends Group {
 
 export function GroupsPage() {
   const { user } = useAuth();
-  const queryClient = useQueryClient();
-  const [dialogOpen, setDialogOpen] = useState(false);
-
-  const form = useForm<z.infer<typeof createGroupSchema>>({
-    resolver: zodResolver(createGroupSchema),
-    defaultValues: { name: '', currency: 'INR' },
-  });
 
   const groupsQuery = useQuery({
     queryKey: ['groups', user?.id],
@@ -73,33 +42,6 @@ export function GroupsPage() {
     },
   });
 
-  const createGroupMutation = useMutation({
-    mutationFn: async (values: z.infer<typeof createGroupSchema>) => {
-      if (!user) throw new Error('Not signed in');
-      const { data, error } = await supabase
-        .from('groups')
-        .insert({
-          name: values.name,
-          currency: values.currency,
-          created_by: user.id,
-        })
-        .select()
-        .single();
-
-      if (error) throw error;
-      return data as Group;
-    },
-    onSuccess: (created) => {
-      queryClient.invalidateQueries({ queryKey: ['groups'] });
-      setDialogOpen(false);
-      form.reset({ name: '', currency: 'INR' });
-      toast.success(`Created "${created.name}"`);
-    },
-    onError: (err: Error) => {
-      toast.error(err.message || 'Could not create group.');
-    },
-  });
-
   const groups = groupsQuery.data ?? [];
 
   return (
@@ -112,67 +54,52 @@ export function GroupsPage() {
           </p>
         </div>
 
-        <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-          <DialogTrigger asChild>
-            <Button className="shrink-0">
-              <Plus className="h-4 w-4" />
-              New group
-            </Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Create a group</DialogTitle>
-              <DialogDescription>
-                Start a new expense group. You&apos;ll be the admin and can invite others by link.
-              </DialogDescription>
-            </DialogHeader>
-            <form
-              onSubmit={form.handleSubmit((vals) => createGroupMutation.mutate(vals))}
-              className="space-y-4"
-            >
-              <div className="space-y-2">
-                <Label htmlFor="group-name">Group name</Label>
-                <Input
-                  id="group-name"
-                  placeholder="e.g. Goa Trip, Flatmates"
-                  {...form.register('name')}
-                />
-                {form.formState.errors.name && (
-                  <p className="text-xs text-destructive">{form.formState.errors.name.message}</p>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="group-currency">Currency</Label>
-                <select
-                  id="group-currency"
-                  className="flex h-10 w-full rounded-lg border border-input bg-card px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  {...form.register('currency')}
-                >
-                  {SUPPORTED_CURRENCIES.map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <DialogFooter>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setDialogOpen(false)}
-                >
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={createGroupMutation.isPending}>
-                  {createGroupMutation.isPending ? 'Creating...' : 'Create group'}
-                </Button>
-              </DialogFooter>
-            </form>
-          </DialogContent>
-        </Dialog>
+        <Button className="shrink-0" asChild>
+          <Link to="/groups/new">
+            <Plus className="h-4 w-4" />
+            New group
+          </Link>
+        </Button>
       </div>
+
+      {!groupsQuery.isLoading && !groupsQuery.isError && groups.length > 0 && (() => {
+        const byCurrency = new Map<string, { owedToYou: number; youOwe: number }>();
+        for (const g of groups) {
+          const entry = byCurrency.get(g.currency) ?? { owedToYou: 0, youOwe: 0 };
+          if (g.myNetCents > 0) entry.owedToYou += g.myNetCents;
+          else if (g.myNetCents < 0) entry.youOwe += Math.abs(g.myNetCents);
+          byCurrency.set(g.currency, entry);
+        }
+        const entries = Array.from(byCurrency.entries());
+        return (
+          <div className="grid grid-cols-2 gap-3">
+            <Card className={OWED_CARD_CLASS}>
+              <CardContent className="p-4">
+                <p className="text-xs text-muted-foreground">You are owed</p>
+                <div className="mt-1 space-y-0.5">
+                  {entries.map(([curr, totals]) => (
+                    <p key={`owed-${curr}`} className="text-lg font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+                      {formatMoney(totals.owedToYou, curr)}
+                    </p>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+            <Card className={OWE_CARD_CLASS}>
+              <CardContent className="p-4">
+                <p className="text-xs text-muted-foreground">You owe</p>
+                <div className="mt-1 space-y-0.5">
+                  {entries.map(([curr, totals]) => (
+                    <p key={`owe-${curr}`} className="text-lg font-bold tabular-nums text-rose-600 dark:text-rose-400">
+                      {formatMoney(totals.youOwe, curr)}
+                    </p>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        );
+      })()}
 
       {groupsQuery.isLoading && (
         <div className="space-y-3">
@@ -202,9 +129,11 @@ export function GroupsPage() {
                 Create a group for a trip, flatmates, or dinner and invite friends with a private link.
               </p>
             </div>
-            <Button onClick={() => setDialogOpen(true)}>
-              <Plus className="h-4 w-4" />
-              Create your first group
+            <Button asChild>
+              <Link to="/groups/new">
+                <Plus className="h-4 w-4" />
+                Create your first group
+              </Link>
             </Button>
           </CardContent>
         </Card>
@@ -212,11 +141,11 @@ export function GroupsPage() {
 
       {!groupsQuery.isLoading && groups.length > 0 && (
         <div className="space-y-3">
-          {groups.map((group) => {
+          {groups.map((group, idx) => {
             const net = group.myNetCents;
             return (
               <Link key={group.id} to={`/group/${group.id}`} className="block group">
-                <Card className="transition-colors hover:border-primary/40 hover:bg-muted/30">
+                <Card className={`transition-colors hover:border-primary/40 hover:brightness-[0.98] dark:hover:brightness-110 ${getPastelItemClass(idx)}`}>
                   <CardContent className="flex items-center justify-between gap-4 p-4 sm:p-5">
                     <div className="min-w-0">
                       <h2 className="font-semibold truncate group-hover:text-primary transition-colors">

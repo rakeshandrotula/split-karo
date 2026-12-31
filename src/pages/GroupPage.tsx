@@ -5,6 +5,8 @@ import {
   ArrowLeft,
   ArrowRight,
   Copy,
+  Download,
+  FileText,
   HandCoins,
   Link2,
   LogOut,
@@ -18,8 +20,9 @@ import {
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
-import { formatMoney } from '@/lib/money';
-import { simplifyDebts, type NetBalance, type SplitAllocation, type SplitType } from '@/lib/splits';
+import { formatMoney, formatMoneyExact } from '@/lib/money';
+import { getPastelItemClass } from '@/lib/pastel';
+import { simplifyDebts, type NetBalance } from '@/lib/splits';
 import type { ActivityEntry, Expense, Group, GroupInvite, GroupMember, Settlement } from '@/types/db';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -28,8 +31,6 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ExpenseDialog } from '@/components/ExpenseDialog';
-import { SettleUpDialog } from '@/components/SettleUpDialog';
 
 function buildJoinLink(rawToken: string): string {
   const base = `${window.location.origin}${window.location.pathname}`.replace(/\/?$/, '/');
@@ -43,14 +44,6 @@ export function GroupPage() {
   const queryClient = useQueryClient();
 
   const [search, setSearch] = useState('');
-  const [expenseDialogOpen, setExpenseDialogOpen] = useState(false);
-  const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
-  const [settleOpen, setSettleOpen] = useState(false);
-  const [settlePrefill, setSettlePrefill] = useState<{
-    from_user?: string;
-    to_user?: string;
-    amount_cents?: number;
-  }>({});
   const [inviteEmail, setInviteEmail] = useState('');
   const [lastInviteLink, setLastInviteLink] = useState<string | null>(() => {
     if (typeof window === 'undefined' || !groupId) return null;
@@ -209,52 +202,6 @@ export function GroupPage() {
     return found?.profiles?.display_name?.trim() || found?.profiles?.email?.split('@')[0] || 'Member';
   };
 
-  const saveExpenseMutation = useMutation({
-    mutationFn: async (payload: {
-      id?: string;
-      description: string;
-      amount_cents: number;
-      paid_by: string;
-      split_type: SplitType;
-      expense_date: string;
-      notes: string;
-      splits: SplitAllocation[];
-    }) => {
-      if (payload.id) {
-        const { error } = await supabase.rpc('update_expense', {
-          p_expense_id: payload.id,
-          p_description: payload.description,
-          p_amount_cents: payload.amount_cents,
-          p_paid_by: payload.paid_by,
-          p_split_type: payload.split_type,
-          p_date: payload.expense_date,
-          p_notes: payload.notes || null,
-          p_splits: payload.splits,
-        });
-        if (error) throw error;
-      } else {
-        const { error } = await supabase.rpc('add_expense', {
-          p_group_id: groupId!,
-          p_description: payload.description,
-          p_amount_cents: payload.amount_cents,
-          p_paid_by: payload.paid_by,
-          p_split_type: payload.split_type,
-          p_date: payload.expense_date,
-          p_notes: payload.notes || null,
-          p_splits: payload.splits,
-        });
-        if (error) throw error;
-      }
-    },
-    onSuccess: (_data, vars) => {
-      invalidateGroupData();
-      toast.success(vars.id ? 'Expense updated.' : 'Expense added.');
-    },
-    onError: (err: Error) => {
-      toast.error(err.message || 'Could not save expense.');
-    },
-  });
-
   const deleteExpenseMutation = useMutation({
     mutationFn: async (expenseId: string) => {
       const { error } = await supabase.rpc('delete_expense', { p_expense_id: expenseId });
@@ -278,44 +225,6 @@ export function GroupPage() {
     onSuccess: () => {
       invalidateGroupData();
       toast.success('Expense deleted.');
-    },
-  });
-
-  const settleMutation = useMutation({
-    mutationFn: async (payload: {
-      from_user: string;
-      to_user: string;
-      amount_cents: number;
-      settled_on: string;
-      proofFile?: File | null;
-    }) => {
-      let proofPath: string | null = null;
-      if (payload.proofFile) {
-        const ext = payload.proofFile.name.split('.').pop() || 'bin';
-        const path = `${groupId!}/${crypto.randomUUID()}.${ext}`;
-        const { error: uploadError } = await supabase.storage
-          .from('settlement-proofs')
-          .upload(path, payload.proofFile);
-        if (uploadError) throw uploadError;
-        proofPath = path;
-      }
-
-      const { error } = await supabase.rpc('record_settlement', {
-        p_group_id: groupId!,
-        p_from: payload.from_user,
-        p_to: payload.to_user,
-        p_amount_cents: payload.amount_cents,
-        p_date: payload.settled_on,
-        p_proof_path: proofPath,
-      });
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      invalidateGroupData();
-      toast.success('Settlement recorded!');
-    },
-    onError: (err: Error) => {
-      toast.error(err.message || 'Could not record settlement.');
     },
   });
 
@@ -501,12 +410,7 @@ export function GroupPage() {
           </div>
         </div>
 
-        <Button
-          onClick={() => {
-            setEditingExpense(null);
-            setExpenseDialogOpen(true);
-          }}
-        >
+        <Button onClick={() => navigate(`/group/${groupId}/expense/new`)}>
           <Plus className="h-4 w-4" />
           Add expense
         </Button>
@@ -559,10 +463,10 @@ export function GroupPage() {
             <div key={date} className="space-y-2">
               <p className="text-xs font-medium text-muted-foreground px-1">{date}</p>
               <div className="space-y-2">
-                {list.map((exp) => {
+                {list.map((exp, idx) => {
                   const mySplit = exp.expense_splits?.find((s) => s.user_id === user?.id);
                   return (
-                    <Card key={exp.id}>
+                    <Card key={exp.id} className={getPastelItemClass(idx)}>
                       <CardContent className="flex items-center justify-between gap-3 p-4">
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2">
@@ -598,10 +502,7 @@ export function GroupPage() {
                             variant="ghost"
                             size="icon"
                             aria-label="Edit expense"
-                            onClick={() => {
-                              setEditingExpense(exp);
-                              setExpenseDialogOpen(true);
-                            }}
+                            onClick={() => navigate(`/group/${groupId}/expense/${exp.id}/edit`)}
                           >
                             <Pencil className="h-4 w-4" />
                           </Button>
@@ -627,18 +528,68 @@ export function GroupPage() {
         <TabsContent value="balances" className="space-y-5">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold">Simplified payments (minimum transactions)</h2>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={members.length < 2}
-              onClick={() => {
-                setSettlePrefill({});
-                setSettleOpen(true);
-              }}
-            >
-              <HandCoins className="h-4 w-4" />
-              Settle up
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              {simplifiedPayments.length > 0 && (
+                <>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      const headers = ['From', 'To', 'Amount', 'Currency'];
+                      const rows = simplifiedPayments.map((p) => [
+                        `"${nameOf(p.from_user).replace(/"/g, '""')}"`,
+                        `"${nameOf(p.to_user).replace(/"/g, '""')}"`,
+                        (p.amount_cents / 100).toFixed(2),
+                        currency,
+                      ]);
+                      const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+                      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.download = `${(groupQuery.data?.name || 'group').replace(/\s+/g, '-').toLowerCase()}-settlements.csv`;
+                      a.click();
+                      URL.revokeObjectURL(url);
+                    }}
+                  >
+                    <Download className="h-4 w-4" />
+                    Excel (CSV)
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      const win = window.open('', '_blank', 'width=720,height=600');
+                      if (!win) return;
+                      const rowsHtml = simplifiedPayments
+                        .map(
+                          (p) =>
+                            `<tr><td style="padding:8px;border:1px solid #ddd">${nameOf(p.from_user)}</td><td style="padding:8px;border:1px solid #ddd">${nameOf(p.to_user)}</td><td style="padding:8px;border:1px solid #ddd;text-align:right">${formatMoneyExact(p.amount_cents, currency)}</td></tr>`,
+                        )
+                        .join('');
+                      win.document.write(
+                        `<html><head><title>${groupQuery.data?.name || 'Group'} - Pending Settlements</title></head><body style="font-family:sans-serif;padding:24px"><h2>${groupQuery.data?.name || 'Group'} — Minimum Transactions Awaiting Payment</h2><table style="border-collapse:collapse;width:100%;margin-top:16px"><thead><tr><th style="padding:8px;border:1px solid #ddd;text-align:left">From</th><th style="padding:8px;border:1px solid #ddd;text-align:left">To</th><th style="padding:8px;border:1px solid #ddd;text-align:right">Amount</th></tr></thead><tbody>${rowsHtml}</tbody></table></body></html>`,
+                      );
+                      win.document.close();
+                      win.focus();
+                      win.print();
+                    }}
+                  >
+                    <FileText className="h-4 w-4" />
+                    PDF
+                  </Button>
+                </>
+              )}
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={members.length < 2}
+                onClick={() => navigate(`/group/${groupId}/settle`)}
+              >
+                <HandCoins className="h-4 w-4" />
+                Settle up
+              </Button>
+            </div>
           </div>
 
           {simplifiedPayments.length === 0 ? (
@@ -649,8 +600,8 @@ export function GroupPage() {
             </Card>
           ) : (
             <div className="space-y-2">
-              {simplifiedPayments.map((p) => (
-                <Card key={`${p.from_user}-${p.to_user}`}>
+              {simplifiedPayments.map((p, idx) => (
+                <Card key={`${p.from_user}-${p.to_user}`} className={getPastelItemClass(idx)}>
                   <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
                     <div className="flex items-center gap-2 text-sm">
                       <span className="font-medium">{nameOf(p.from_user)}</span>
@@ -663,12 +614,12 @@ export function GroupPage() {
                     <Button
                       size="sm"
                       onClick={() => {
-                        setSettlePrefill({
-                          from_user: p.from_user,
-                          to_user: p.to_user,
-                          amount_cents: p.amount_cents,
+                        const params = new URLSearchParams({
+                          from: p.from_user,
+                          to: p.to_user,
+                          amount: String(p.amount_cents),
                         });
-                        setSettleOpen(true);
+                        navigate(`/group/${groupId}/settle?${params.toString()}`);
                       }}
                     >
                       Settle
@@ -683,8 +634,8 @@ export function GroupPage() {
             <h2 className="text-sm font-semibold">Member net balances</h2>
             <Card>
               <CardContent className="divide-y p-0">
-                {(balancesQuery.data ?? []).map((b) => (
-                  <div key={b.user_id} className="flex items-center justify-between px-4 py-3 text-sm">
+                {(balancesQuery.data ?? []).map((b, idx) => (
+                  <div key={b.user_id} className={`flex items-center justify-between px-4 py-3 text-sm ${getPastelItemClass(idx)}`}>
                     <span className="font-medium">{nameOf(b.user_id)}</span>
                     <span
                       className={`font-semibold tabular-nums ${
@@ -712,8 +663,8 @@ export function GroupPage() {
               <h2 className="text-sm font-semibold">Settlement history</h2>
               <Card>
                 <CardContent className="divide-y p-0">
-                  {(settlementsQuery.data ?? []).map((st) => (
-                    <div key={st.id} className="flex items-center justify-between gap-2 px-4 py-3 text-xs">
+                  {(settlementsQuery.data ?? []).map((st, idx) => (
+                    <div key={st.id} className={`flex items-center justify-between gap-2 px-4 py-3 text-xs ${getPastelItemClass(idx)}`}>
                       <span>
                         <strong className="text-foreground">{nameOf(st.from_user)}</strong> paid{' '}
                         <strong className="text-foreground">{nameOf(st.to_user)}</strong> on{' '}
@@ -755,8 +706,8 @@ export function GroupPage() {
         <TabsContent value="members" className="space-y-5">
           <Card>
             <CardContent className="divide-y p-0">
-              {members.map((m) => (
-                <div key={m.user_id} className="flex items-center justify-between px-4 py-3">
+              {members.map((m, idx) => (
+                <div key={m.user_id} className={`flex items-center justify-between px-4 py-3 ${getPastelItemClass(idx)}`}>
                   <div className="min-w-0">
                     <p className="text-sm font-medium truncate">
                       {nameOf(m.user_id)}
@@ -782,10 +733,10 @@ export function GroupPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="divide-y p-0">
-                {(knownContactsQuery.data ?? []).map((contact) => (
+                {(knownContactsQuery.data ?? []).map((contact, idx) => (
                   <div
                     key={contact.id}
-                    className="flex items-center justify-between gap-3 px-4 py-3"
+                    className={`flex items-center justify-between gap-3 px-4 py-3 ${getPastelItemClass(idx)}`}
                   >
                     <div className="min-w-0">
                       <p className="text-sm font-medium truncate">
@@ -882,10 +833,10 @@ export function GroupPage() {
                   <div className="space-y-2 pt-2">
                     <p className="text-xs font-medium text-muted-foreground">Pending invites</p>
                     <div className="divide-y rounded-lg border">
-                      {(invitesQuery.data ?? []).map((inv) => (
+                      {(invitesQuery.data ?? []).map((inv, idx) => (
                         <div
                           key={inv.id}
-                          className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
+                          className={`flex items-center justify-between gap-2 px-3 py-2 text-xs ${getPastelItemClass(idx)}`}
                         >
                           <div className="min-w-0">
                             <p className="font-medium truncate">
@@ -953,8 +904,8 @@ export function GroupPage() {
           ) : (
             <Card>
               <CardContent className="divide-y p-0">
-                {(activityQuery.data ?? []).map((entry) => (
-                  <div key={entry.id} className="px-4 py-3 flex items-start justify-between gap-3">
+                {(activityQuery.data ?? []).map((entry, idx) => (
+                  <div key={entry.id} className={`px-4 py-3 flex items-start justify-between gap-3 ${getPastelItemClass(idx)}`}>
                     <p className="text-sm">{formatActivityText(entry)}</p>
                     <span className="text-[11px] text-muted-foreground shrink-0">
                       {new Date(entry.created_at).toLocaleDateString()}
@@ -967,33 +918,6 @@ export function GroupPage() {
         </TabsContent>
       </Tabs>
 
-      <ExpenseDialog
-        open={expenseDialogOpen}
-        onOpenChange={(open) => {
-          setExpenseDialogOpen(open);
-          if (!open) setEditingExpense(null);
-        }}
-        currency={currency}
-        members={members}
-        currentUserId={user?.id ?? ''}
-        editingExpense={editingExpense}
-        onSubmit={async (payload) => {
-          await saveExpenseMutation.mutateAsync(payload);
-        }}
-      />
-
-      <SettleUpDialog
-        open={settleOpen}
-        onOpenChange={setSettleOpen}
-        currency={currency}
-        members={members}
-        initialFrom={settlePrefill.from_user}
-        initialTo={settlePrefill.to_user}
-        initialAmountCents={settlePrefill.amount_cents}
-        onSubmit={async (payload) => {
-          await settleMutation.mutateAsync(payload);
-        }}
-      />
     </div>
   );
 }

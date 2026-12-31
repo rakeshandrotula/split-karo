@@ -12,6 +12,10 @@ import { GroupPage } from '@/pages/GroupPage';
 import { JoinPage } from '@/pages/JoinPage';
 import { ProfilePage } from '@/pages/ProfilePage';
 import { PrivacyPage } from '@/pages/PrivacyPage';
+import { FeedbackPage } from '@/pages/FeedbackPage';
+import { NewGroupPage } from '@/pages/NewGroupPage';
+import { ExpensePage } from '@/pages/ExpensePage';
+import { SettleUpPage } from '@/pages/SettleUpPage';
 import { Skeleton } from '@/components/ui/skeleton';
 
 const queryClient = new QueryClient({
@@ -59,6 +63,7 @@ function ThemedApp() {
               <Route path="/login" element={<LoginPage />} />
               <Route path="/join/:token" element={<JoinPage />} />
               <Route path="/privacy" element={<PrivacyPage />} />
+              <Route path="/feedback" element={<FeedbackPage />} />
               <Route
                 path="/"
                 element={
@@ -68,10 +73,42 @@ function ThemedApp() {
                 }
               />
               <Route
+                path="/groups/new"
+                element={
+                  <RequireAuth>
+                    <NewGroupPage />
+                  </RequireAuth>
+                }
+              />
+              <Route
                 path="/group/:id"
                 element={
                   <RequireAuth>
                     <GroupPage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/group/:id/expense/new"
+                element={
+                  <RequireAuth>
+                    <ExpensePage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/group/:id/expense/:expenseId/edit"
+                element={
+                  <RequireAuth>
+                    <ExpensePage />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/group/:id/settle"
+                element={
+                  <RequireAuth>
+                    <SettleUpPage />
                   </RequireAuth>
                 }
               />

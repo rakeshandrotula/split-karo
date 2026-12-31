@@ -97,6 +97,9 @@ export interface FeedbackItem {
   custom_criteria: string | null;
   status: FeedbackStatus;
   created_at: string;
+  reply_content?: string | null;
+  replied_at?: string | null;
+  replied_by?: string | null;
 }
 
 export interface FeedbackVote {

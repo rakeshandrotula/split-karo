@@ -1,10 +1,10 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Moon, Sun, User, Wallet } from 'lucide-react';
+import { MessageSquarePlus, Moon, Sun, Wallet } from 'lucide-react';
+import { getInitials } from '@/lib/pastel';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { Button } from '@/components/ui/button';
-import { FeedbackDialog } from '@/components/FeedbackDialog';
 import { isSupabaseConfigured } from '@/lib/supabase';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -35,7 +35,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
 
           <div className="flex items-center gap-1.5">
-            <FeedbackDialog />
+            <Button variant="outline" size="sm" asChild className="gap-1.5" aria-label="Feedback">
+              <Link to="/feedback">
+                <MessageSquarePlus className="h-4 w-4" />
+                <span className="hidden sm:inline">Feedback</span>
+              </Link>
+            </Button>
 
             <Button
               variant="ghost"
@@ -47,9 +52,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </Button>
 
             {user && (
-              <Button variant="ghost" size="sm" asChild className="gap-1.5">
+              <Button variant="ghost" size="sm" asChild className="gap-1.5" aria-label="Profile">
                 <Link to="/profile">
-                  <User className="h-4 w-4" />
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/15 text-primary text-[11px] font-semibold">
+                    {getInitials(profile?.display_name, user.email)}
+                  </span>
                   <span className="hidden sm:inline max-w-[140px] truncate">
                     {profile?.display_name || user.email?.split('@')[0] || 'Profile'}
                   </span>
