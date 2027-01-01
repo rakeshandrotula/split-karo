@@ -1,6 +1,7 @@
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, Plus, Users } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { AlertTriangle, ArrowRight, Plus, Users } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
 import { formatMoney } from '@/lib/money';
@@ -14,8 +15,13 @@ interface GroupSummary extends Group {
   myNetCents: number;
 }
 
+const THREE_MONTHS_MS = 90 * 24 * 60 * 60 * 1000;
+
 export function GroupsPage() {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const [cleanupNotice, setCleanupNotice] = useState<string[] | null>(null);
+  const cleanupStartedRef = useRef(false);
 
   const groupsQuery = useQuery({
     queryKey: ['groups', user?.id],
@@ -44,8 +50,43 @@ export function GroupsPage() {
 
   const groups = groupsQuery.data ?? [];
 
+  useEffect(() => {
+    if (!user || groupsQuery.isLoading || groupsQuery.isError || cleanupStartedRef.current) return;
+
+    const cutoff = Date.now() - THREE_MONTHS_MS;
+    const oldGroups = groups.filter(
+      (g) => g.created_by === user.id && new Date(g.created_at).getTime() < cutoff,
+    );
+
+    if (oldGroups.length === 0) return;
+
+    cleanupStartedRef.current = true;
+    setCleanupNotice(oldGroups.map((g) => g.name));
+
+    void supabase.rpc('cleanup_old_groups').then(({ error }) => {
+      if (!error) {
+        void queryClient.invalidateQueries({ queryKey: ['groups', user.id] });
+      }
+    });
+  }, [user, groups, groupsQuery.isLoading, groupsQuery.isError, queryClient]);
+
   return (
     <div className="space-y-6">
+      {cleanupNotice && cleanupNotice.length > 0 && (
+        <Card className="bg-amber-50/90 border-amber-200/80 dark:bg-amber-900/35 dark:border-amber-700/50">
+          <CardContent className="flex items-start gap-3 p-4 text-sm text-amber-900 dark:text-amber-100">
+            <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
+            <div>
+              <p className="font-medium">
+                Cleaning up {cleanupNotice.length} group{cleanupNotice.length > 1 ? 's' : ''} older than 3 months
+              </p>
+              <p className="text-xs text-amber-800/80 dark:text-amber-200/80 mt-0.5">
+                {cleanupNotice.join(', ')} and their related data are being automatically deleted.
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
       <div className="flex items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Your groups</h1>
