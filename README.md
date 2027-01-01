@@ -1,5 +1,14 @@
 # split-karo
 
+[![Build & Deploy](https://github.com/rakeshandrotula/split-karo/actions/workflows/deploy.yml/badge.svg)](https://github.com/rakeshandrotula/split-karo/actions/workflows/deploy.yml)
+[![GitHub stars](https://img.shields.io/github/stars/rakeshandrotula/split-karo?style=flat)](https://github.com/rakeshandrotula/split-karo/stargazers)
+[![GitHub forks](https://img.shields.io/github/forks/rakeshandrotula/split-karo?style=flat)](https://github.com/rakeshandrotula/split-karo/network/members)
+[![Last Commit](https://img.shields.io/github/last-commit/rakeshandrotula/split-karo)](https://github.com/rakeshandrotula/split-karo/commits/main)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![React](https://img.shields.io/badge/React-61DAFB?logo=react&logoColor=black)
+![Vite](https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-3ECF8E?logo=supabase&logoColor=white)
+
 A Splitwise-style expense sharing web & mobile app with **passwordless 6-digit email OTP** sign-in, private invite-only groups, exact integer minor-unit math (paise/cents), and PostgreSQL Row Level Security.
 
 ## Features
